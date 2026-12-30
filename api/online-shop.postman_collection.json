@@ -1,0 +1,608 @@
+{
+  "info": {
+    "name": "Online shop API",
+    "description": "API tests on DummyJSON (https://dummyjson.com), a free fake shop API: login, products and carts. Sauce Demo has no public API, so this one is used instead.\n\nDummyJSON only simulates writes: a new cart is returned but not saved.\n\nRun all requests in order (Run collection), or from the terminal with `npm run test:api`. The login request saves a token that the next requests use.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Checks run after every request of the collection.",
+          "pm.test('Response is JSON', () => {",
+          "  pm.response.to.have.header('Content-Type');",
+          "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+          "});",
+          "",
+          "pm.test('Response time is under 2 seconds', () => {",
+          "  pm.expect(pm.response.responseTime).to.be.below(2000);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "https://dummyjson.com" },
+    { "key": "username", "value": "emilys" },
+    { "key": "password", "value": "emilyspass" },
+    { "key": "token", "value": "" },
+    { "key": "productId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "TC-API-01 Log in with a valid user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('A token and the right user are returned', () => {",
+                  "  pm.expect(body.accessToken).to.be.a('string').and.not.be.empty;",
+                  "  pm.expect(body.username).to.eql(pm.collectionVariables.get('username'));",
+                  "});",
+                  "",
+                  "// Keep the token for the next requests.",
+                  "pm.collectionVariables.set('token', body.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "TC-API-02 Log in with a wrong password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('The message explains the error', () => {",
+                  "  pm.expect(pm.response.json().message).to.eql('Invalid credentials');",
+                  "});",
+                  "",
+                  "pm.test('No token is returned', () => {",
+                  "  pm.expect(pm.response.json()).to.not.have.property('accessToken');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"wrong_password\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "TC-API-03 Log in with an empty body",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('The message asks for a username and a password', () => {",
+                  "  pm.expect(pm.response.json().message).to.eql('Username and password required');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "TC-API-04 Get the logged-in user with the token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('It is the user who logged in', () => {",
+                  "  pm.expect(pm.response.json().username).to.eql(pm.collectionVariables.get('username'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            }
+          }
+        },
+        {
+          "name": "TC-API-05 Get the logged-in user without a token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The login also saved the token in a cookie, so cookies are turned off",
+                  "// for this request (Settings tab: Disable cookie jar).",
+                  "pm.test('Status is 401', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('The message asks for a token', () => {",
+                  "  pm.expect(pm.response.json().message).to.eql('Access Token is required');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": { "disableCookies": true },
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "me"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "TC-API-06 List the first 5 products",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('5 products are returned, out of more', () => {",
+                  "  pm.expect(body.products).to.have.lengthOf(5);",
+                  "  pm.expect(body.total).to.be.above(5);",
+                  "});",
+                  "",
+                  "pm.test('Each product has an id, a title and a price', () => {",
+                  "  body.products.forEach((product) => {",
+                  "    pm.expect(product.id).to.be.a('number');",
+                  "    pm.expect(product.title).to.be.a('string').and.not.be.empty;",
+                  "    pm.expect(product.price).to.be.a('number').and.above(0);",
+                  "  });",
+                  "});",
+                  "",
+                  "// Keep the first product for the next request.",
+                  "pm.collectionVariables.set('productId', body.products[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products?limit=5&select=title,price",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"],
+              "query": [
+                { "key": "limit", "value": "5" },
+                { "key": "select", "value": "title,price" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC-API-07 Get one product by its id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('It is the product that was asked for', () => {",
+                  "  const product = pm.response.json();",
+                  "  pm.expect(product.id).to.eql(Number(pm.collectionVariables.get('productId')));",
+                  "  pm.expect(product.title).to.be.a('string').and.not.be.empty;",
+                  "  pm.expect(product.price).to.be.a('number').and.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", "{{productId}}"]
+            }
+          }
+        },
+        {
+          "name": "TC-API-08 Get a product that does not exist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('The message names the missing product', () => {",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Product with id '99999' not found\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/99999",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", "99999"]
+            }
+          }
+        },
+        {
+          "name": "TC-API-09 Search for a word",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('Some products are found', () => {",
+                  "  pm.expect(body.products).to.not.be.empty;",
+                  "});",
+                  "",
+                  "pm.test('Each result has the word in its title or description', () => {",
+                  "  body.products.forEach((product) => {",
+                  "    const text = `${product.title} ${product.description}`.toLowerCase();",
+                  "    pm.expect(text).to.include('phone');",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/search?q=phone&select=title,description",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", "search"],
+              "query": [
+                { "key": "q", "value": "phone" },
+                { "key": "select", "value": "title,description" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "TC-API-10 Search for a word that matches nothing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('The list is empty', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.products).to.be.empty;",
+                  "  pm.expect(body.total).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/search?q=zzzzzz",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", "search"],
+              "query": [{ "key": "q", "value": "zzzzzz" }]
+            }
+          }
+        },
+        {
+          "name": "TC-API-11 List the products of one category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('Only smartphones are returned', () => {",
+                  "  pm.expect(body.products).to.not.be.empty;",
+                  "  body.products.forEach((product) => {",
+                  "    pm.expect(product.category).to.eql('smartphones');",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products/category/smartphones?select=title,category",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", "category", "smartphones"],
+              "query": [{ "key": "select", "value": "title,category" }]
+            }
+          }
+        },
+        {
+          "name": "TC-API-12 Sort the products by price, low to high",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Prices go from low to high', () => {",
+                  "  const prices = pm.response.json().products.map((product) => product.price);",
+                  "  const sorted = [...prices].sort((a, b) => a - b);",
+                  "  pm.expect(prices).to.eql(sorted);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/products?sortBy=price&order=asc&limit=10&select=title,price",
+              "host": ["{{baseUrl}}"],
+              "path": ["products"],
+              "query": [
+                { "key": "sortBy", "value": "price" },
+                { "key": "order", "value": "asc" },
+                { "key": "limit", "value": "10" },
+                { "key": "select", "value": "title,price" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cart",
+      "item": [
+        {
+          "name": "TC-API-13 Add 2 products to a new cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "const cart = pm.response.json();",
+                  "",
+                  "pm.test('The cart has 2 products and 3 items', () => {",
+                  "  pm.expect(cart.totalProducts).to.eql(2);",
+                  "  pm.expect(cart.totalQuantity).to.eql(3);",
+                  "});",
+                  "",
+                  "pm.test('Each line total is price x quantity', () => {",
+                  "  cart.products.forEach((line) => {",
+                  "    pm.expect(line.total).to.be.closeTo(line.price * line.quantity, 0.01);",
+                  "  });",
+                  "});",
+                  "",
+                  "pm.test('The cart total is the sum of the lines', () => {",
+                  "  const sum = cart.products.reduce((total, line) => total + line.total, 0);",
+                  "  pm.expect(cart.total).to.be.closeTo(sum, 0.01);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": 1,\n  \"products\": [\n    { \"id\": 1, \"quantity\": 2 },\n    { \"id\": 2, \"quantity\": 1 }\n  ]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/carts/add",
+              "host": ["{{baseUrl}}"],
+              "path": ["carts", "add"]
+            }
+          }
+        },
+        {
+          "name": "TC-API-14 Add a cart with no user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('The message asks for a user', () => {",
+                  "  pm.expect(pm.response.json().message).to.eql('User id is required');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"products\": [{ \"id\": 1, \"quantity\": 1 }]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/carts/add",
+              "host": ["{{baseUrl}}"],
+              "path": ["carts", "add"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Known bugs",
+      "description": "Unlike the Playwright tests, Postman cannot mark a test as an expected failure. So each test here checks that the bug is STILL THERE. When the API is fixed, the test fails: then change it to check the correct behaviour.",
+      "item": [
+        {
+          "name": "BUG-005 A cart accepts a negative quantity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Correct behaviour: status 400 and no cart. See docs/bug-reports/BUG-005.",
+                  "const cart = pm.response.json();",
+                  "",
+                  "pm.test('BUG-005 still open: a quantity of -2 is accepted', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.expect(cart.totalQuantity).to.eql(-2);",
+                  "});",
+                  "",
+                  "pm.test('BUG-005 still open: the cart total is negative', () => {",
+                  "  pm.expect(cart.total).to.be.below(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": 1,\n  \"products\": [{ \"id\": 1, \"quantity\": -2 }]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/carts/add",
+              "host": ["{{baseUrl}}"],
+              "path": ["carts", "add"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
